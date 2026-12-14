@@ -9,7 +9,6 @@ app.use(express.static(path.join(__dirname, "public")));
 const server = http.createServer(app);
 const io = new Server(server);
 const rooms = new Map();
-const rooms = new Map();
 
 function freshGame() {
   const points = Array.from({length:24},()=>({w:0,b:0}));
