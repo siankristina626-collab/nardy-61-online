@@ -1,0 +1,33 @@
+
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Длинные нарды 6:1</title>
+<style>
+:root{color-scheme:dark;--bg:#171717;--card:#252525;--line:#444;--gold:#e4b46a}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f5f0e8;font:16px system-ui}main{max-width:850px;margin:auto;padding:16px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}input,button{font:inherit;border-radius:9px;padding:10px 13px;border:1px solid var(--line)}input{background:#151515;color:white;min-width:0}button{background:#39332a;color:white;cursor:pointer}button.primary{background:#a96d2e;border-color:#c58c4c}button:disabled{opacity:.45;cursor:not-allowed}.muted{color:#bbb}.board{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px;background:#784a2b;border:7px solid #55321f;border-radius:12px;padding:6px}.point{height:105px;background:#98613a;border:1px solid #d5aa7955;border-radius:4px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:3px 1px;cursor:pointer;min-width:0}.point:nth-child(even){background:#b07a4d}.point.selected{outline:3px solid #ffdf69}.stack{display:flex;flex-direction:column;align-items:center;gap:1px;max-height:62px;overflow:hidden}.checker{width:18px;height:18px;border-radius:50%;border:2px solid #5b442b}.w{background:#fff1d2}.b{background:#252525;border-color:#080808}.num{font-size:10px}.top{flex-direction:column-reverse}.dice{font-size:24px;padding:8px 14px}.dice.chosen{outline:3px solid #e4b46a}@media(max-width:540px){main{padding:9px}.point{height:78px}.checker{width:13px;height:13px}.board{gap:2px;padding:4px;border-width:5px}}
+</style></head><body><main>
+<h1>🎲 Длинные нарды 6:1</h1><p class="muted">Онлайн-комната для двух игроков · прототип</p>
+<section class="card" id="lobby"><b>Создать игру или присоединиться</b><div class="row" style="margin-top:10px"><input id="name" placeholder="Ваше имя" value="Игрок"><button class="primary" id="create">Создать комнату</button></div><div class="row" style="margin-top:9px"><input id="code" placeholder="Код комнаты"><button id="join">Войти по коду</button></div><p id="lobbyMsg" class="muted"></p></section>
+<section class="card" id="game" hidden><div class="row" style="justify-content:space-between"><b id="roomTitle"></b><button id="copy">Копировать приглашение</button></div><p id="players" class="muted"></p><h3 id="turn"></h3><p id="status">Ожидаем игроков</p><div class="row"><button class="primary" id="roll">🎲 Бросить кубики</button><button id="end">Завершить ход</button><span id="dice"></span></div><p class="muted">Выберите кубик, затем свою шашку и пункт назначения.</p><div class="board" id="board"></div><p class="muted">Правило 6:1: два перемещения, затем дополнительный бросок. Куш: четыре перемещения, затем дополнительный бросок.</p></section>
+</main><script src="/socket.io/socket.io.js"></script><script>
+const s=io();let room=null,side=null,chosenDie=-1,selected=-1;
+const $=id=>document.getElementById(id);
+function showErr(t){$('lobbyMsg').textContent=t}
+function joinResult(r){if(!r.ok){showErr(r.error);return}room=r.room;const me=room.players.find(x=>x.name===$('name').value);side=me?.side||null;$('lobby').hidden=true;$('game').hidden=false;render();if(location.hash!=='#'+room.code)history.replaceState(null,'','#'+room.code)}
+$('create').onclick=()=>s.emit('room:create',{name:$('name').value},joinResult);
+$('join').onclick=()=>s.emit('room:join',{code:$('code').value,name:$('name').value},joinResult);
+$('copy').onclick=async()=>{await navigator.clipboard.writeText(location.href);$('status').textContent='Ссылка скопирована. Отправьте её подруге.'};
+$('roll').onclick=()=>s.emit('game:roll',r=>{if(!r.ok)$('status').textContent=r.error});
+$('end').onclick=()=>s.emit('game:endTurn',r=>{if(!r.ok)$('status').textContent=r.error});
+s.on('room:update',r=>{room=r;if(!side){let p=r.players.find(x=>x.name===$('name').value);if(p)side=p.side}render()});
+function render(){
+if(!room)return;let g=room.game;
+$('roomTitle').textContent='Комната '+room.code;$('players').textContent=room.players.map(p=>`${p.name} — ${p.side==='w'?'белые':'чёрные'} ${p.connected?'●':'○'}`).join(' · ');
+$('turn').textContent='Ход: '+(g.turn==='w'?'белых':'чёрных');$('status').textContent=g.message;
+$('roll').disabled=room.players.length!==2||side!==g.turn||g.rolled||!!g.winner;
+$('end').disabled=side!==g.turn||!g.rolled;
+$('dice').innerHTML='';g.dice.forEach((v,i)=>{let b=document.createElement('button');b.className='dice '+(chosenDie===i?'chosen':'');b.textContent=v+(g.used[i]?' ✓':'');b.disabled=g.used[i]||!g.rolled;b.onclick=()=>{chosenDie=i;selected=-1;render()};$('dice').append(b)});
+$('board').innerHTML='';
+for(let row=0;row<2;row++){let ids=row===0?Array.from({length:12},(_,i)=>23-i):Array.from({length:12},(_,i)=>i);
+ids.forEach(i=>{let p=g.points[i],el=document.createElement('button');el.className='point '+(row===0?'top ':'')+(selected===i?'selected':'');let st=document.createElement('div');st.className='stack';let n=p.w+p.b,owner=p.w?'w':p.b?'b':null;for(let j=0;j<Math.min(n,5);j++){let c=document.createElement('span');c.className='checker '+(p.w?'w':'b');st.append(c)}if(n>5){let m=document.createElement('small');m.textContent='+'+(n-5);st.append(m)}let num=document.createElement('small');num.className='num';num.textContent=i+1;el.append(st,num);el.onclick=()=>clickPoint(i);$('board').append(el)})}
+}
+function clickPoint(i){if(!room||side!==room.game.turn||!room.game.rolled)return;let g=room.game;if(chosenDie<0){$('status').textContent='Сначала выберите кубик.';return}if(selected<0){if(!g.points[i][side]){$('status').textContent='На этом пункте нет вашей шашки.';return}selected=i;render();return}let die=g.dice[chosenDie],to=(selected+(side==='w'?die:-die)+24)%24;if(i!==to){$('status').textContent='Нужно переместиться на '+die+' пунктов.';return}s.emit('game:move',{from:selected,to:i,diceIndex:chosenDie},r=>{if(!r.ok)$('status').textContent=r.error});selected=-1;chosenDie=-1}
+if(location.hash.length>1)$('code').value=location.hash.slice(1);
+</script></body></html>
