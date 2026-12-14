@@ -4,10 +4,11 @@ const http = require("http");
 const { Server } = require("socket.io");
 const crypto = require("crypto");
 const path = require("path");
-app.use(express.static(__dirname));
+const app = express();
+app.use(express.static(path.join(__dirname, "public")));
 const server = http.createServer(app);
 const io = new Server(server);
-app.use(express.static("public"));
+const rooms = new Map();
 const rooms = new Map();
 
 function freshGame() {
