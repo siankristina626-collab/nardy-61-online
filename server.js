@@ -126,6 +126,16 @@ io.on("connection", socket => {
     emitRoom(room); cb?.({ ok: true, room: publicRoom(room) });
   });
 
+  socket.on("chat:send", ({ text } = {}, cb) => {
+    const room = roomFor(socket);
+    if (!room) return cb?.({ ok: false, error: "Сначала войдите в комнату." });
+    const player = room.players.find(p => p.id === socket.id);
+    const message = String(text || "").trim().slice(0, 300);
+    if (!message) return cb?.({ ok: false, error: "Введите сообщение." });
+    io.to(room.code).emit("chat:message", { name: player.name, side: player.side, text: message, at: Date.now() });
+    cb?.({ ok: true });
+  });
+
   socket.on("game:roll", cb => {
     const room = roomFor(socket);
     if (!room) return cb?.({ ok: false, error: "Сначала войдите в комнату." });
