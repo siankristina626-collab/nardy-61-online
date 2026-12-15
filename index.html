@@ -1,33 +1,101 @@
-
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Длинные нарды 6:1</title>
+!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Нарды 6:1 · Новогодняя игра</title>
 <style>
-:root{color-scheme:dark;--bg:#171717;--card:#252525;--line:#444;--gold:#e4b46a}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f5f0e8;font:16px system-ui}main{max-width:850px;margin:auto;padding:16px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}input,button{font:inherit;border-radius:9px;padding:10px 13px;border:1px solid var(--line)}input{background:#151515;color:white;min-width:0}button{background:#39332a;color:white;cursor:pointer}button.primary{background:#a96d2e;border-color:#c58c4c}button:disabled{opacity:.45;cursor:not-allowed}.muted{color:#bbb}.board{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px;background:#784a2b;border:7px solid #55321f;border-radius:12px;padding:6px}.point{height:105px;background:#98613a;border:1px solid #d5aa7955;border-radius:4px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:3px 1px;cursor:pointer;min-width:0}.point:nth-child(even){background:#b07a4d}.point.selected{outline:3px solid #ffdf69}.stack{display:flex;flex-direction:column;align-items:center;gap:1px;max-height:62px;overflow:hidden}.checker{width:18px;height:18px;border-radius:50%;border:2px solid #5b442b}.w{background:#fff1d2}.b{background:#252525;border-color:#080808}.num{font-size:10px}.top{flex-direction:column-reverse}.dice{font-size:24px;padding:8px 14px}.dice.chosen{outline:3px solid #e4b46a}@media(max-width:540px){main{padding:9px}.point{height:78px}.checker{width:13px;height:13px}.board{gap:2px;padding:4px;border-width:5px}}
-</style></head><body><main>
-<h1>🎲 Длинные нарды 6:1</h1><p class="muted">Онлайн-комната для двух игроков · прототип</p>
-<section class="card" id="lobby"><b>Создать игру или присоединиться</b><div class="row" style="margin-top:10px"><input id="name" placeholder="Ваше имя" value="Игрок"><button class="primary" id="create">Создать комнату</button></div><div class="row" style="margin-top:9px"><input id="code" placeholder="Код комнаты"><button id="join">Войти по коду</button></div><p id="lobbyMsg" class="muted"></p></section>
-<section class="card" id="game" hidden><div class="row" style="justify-content:space-between"><b id="roomTitle"></b><button id="copy">Копировать приглашение</button></div><p id="players" class="muted"></p><h3 id="turn"></h3><p id="status">Ожидаем игроков</p><div class="row"><button class="primary" id="roll">🎲 Бросить кубики</button><button id="end">Завершить ход</button><span id="dice"></span></div><p class="muted">Выберите кубик, затем свою шашку и пункт назначения.</p><div class="board" id="board"></div><p class="muted">Правило 6:1: два перемещения, затем дополнительный бросок. Куш: четыре перемещения, затем дополнительный бросок.</p></section>
-</main><script src="/socket.io/socket.io.js"></script><script>
+:root{color-scheme:dark;--bg:#07130f;--panel:#10231b;--panel2:#183126;--gold:#d8b36f;--gold2:#f3dfaa;--cream:#f1e8d4;--muted:#c0c7b8;--line:#42634d}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -20%,#31543b 0,#10251b 40%,#07110d 100%);color:var(--cream);font:15px system-ui,-apple-system,sans-serif;overflow-x:hidden}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.32;background-image:radial-gradient(2px 2px at 8% 18%,#fff 45%,transparent 55%),radial-gradient(1.5px 1.5px at 27% 72%,#fff 45%,transparent 55%),radial-gradient(2px 2px at 63% 28%,#fff 45%,transparent 55%),radial-gradient(1px 1px at 84% 61%,#fff 45%,transparent 55%),radial-gradient(2px 2px at 93% 12%,#fff 45%,transparent 55%);background-size:310px 260px;animation:snow 18s linear infinite}
+@keyframes snow{to{background-position:0 260px}}
+.app{position:relative;z-index:1;max-width:1180px;margin:auto;padding:16px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 16px}
+.brand h1{font:clamp(25px,4vw,38px) Georgia,serif;color:var(--gold2);margin:0;text-shadow:0 3px 20px #e6c77a55}.brand small{display:block;color:#d5cba9;letter-spacing:.13em;text-transform:uppercase;font-size:10px;margin-top:5px}
+.snowmark{font-size:27px;color:var(--gold2);letter-spacing:8px}
+.panel{background:linear-gradient(145deg,#1d382b,#102219);border:1px solid #55734e;border-radius:17px;padding:16px;box-shadow:0 12px 35px #0005,inset 0 1px #ffffff12;margin:12px 0}
+h2,h3{font-family:Georgia,serif;color:var(--gold2);margin:4px 0 12px}
+.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+input,button{font:inherit;border-radius:10px;padding:11px 14px;border:1px solid #55734e}
+input{background:#091710;color:white;min-width:0;flex:1}
+button{background:linear-gradient(145deg,#31533d,#1b3527);color:var(--cream);cursor:pointer;box-shadow:0 3px 10px #0003}
+button.primary{background:linear-gradient(145deg,#d9bd7a,#9b733b);color:#1b1a13;border-color:#f0d99b;font-weight:700}
+button:disabled{opacity:.42;cursor:not-allowed}
+.muted{color:var(--muted)}.tiny{font-size:12px}
+.gamebar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+#turn{font:22px Georgia,serif;color:var(--gold2);margin:8px 0}
+#status{padding:10px 12px;background:#07170f;border:1px solid #36563d;border-radius:10px;margin:10px 0}
+.dice{font-size:25px;min-width:54px;padding:8px 14px;background:linear-gradient(145deg,#f7edda,#c8b58e);color:#211d15;border:2px solid #fff3d4;box-shadow:0 4px 12px #0006}
+.dice.chosen{outline:3px solid var(--gold);transform:translateY(-2px)}
+.board-wrap{padding:8px;border-radius:18px;background:linear-gradient(135deg,#d9bd7a,#31543a 18%,#173326 50%,#c6a45e);box-shadow:0 16px 38px #0008;margin-top:14px}
+.board{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;background:linear-gradient(115deg,#244632,#14291e 50%,#31563a);border:2px solid #d5bd7c;border-radius:12px;padding:7px}
+.point{height:clamp(105px,17vw,170px);min-width:0;padding:4px 1px;border:1px solid #d4bd8155;border-radius:5px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;background:linear-gradient(180deg,#9a7547,#68452b);position:relative;overflow:hidden}
+.point:nth-child(even){background:linear-gradient(180deg,#e1c28a,#a77a48)}
+.point.top{flex-direction:column-reverse}
+.point.selected{outline:3px solid #fff0a5;z-index:2;box-shadow:0 0 15px #f4d98a}
+.point:before{content:"";position:absolute;left:8%;right:8%;height:44%;top:0;background:#f4dfb8;clip-path:polygon(50% 100%,0 0,100% 0);opacity:.2;pointer-events:none}
+.point.top:before{top:auto;bottom:0;transform:rotate(180deg)}
+.stack{display:flex;flex-direction:column;align-items:center;gap:2px;max-height:72%;overflow:hidden;z-index:1}
+.checker{width:clamp(15px,2.4vw,25px);height:clamp(15px,2.4vw,25px);border-radius:50%;border:2px solid #715a36;box-shadow:inset 0 2px 3px #fff9,inset 0 -3px 4px #0005,0 2px 3px #0007}
+.checker.w{background:radial-gradient(circle at 35% 25%,#fffdf2,#d9c9a5 70%,#a28d67)}
+.checker.b{background:radial-gradient(circle at 35% 25%,#656b62,#171c18 70%,#080b09);border-color:#b9a36c}
+.num{font-size:10px;color:#fff4d8;text-shadow:0 1px 3px #000;z-index:1}
+.info{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:12px}
+.offbox{display:flex;gap:8px;align-items:center;background:#091710;border:1px solid #42634d;border-radius:12px;padding:10px}
+.offbox b{color:var(--gold2);font-size:18px}
+@media(max-width:600px){.app{padding:9px}.panel{padding:12px}.point{height:clamp(67px,18vw,105px)}.board{gap:2px;padding:4px}.checker{width:clamp(11px,3vw,17px);height:clamp(11px,3vw,17px)}.num{font-size:8px}.snowmark{font-size:20px;letter-spacing:3px}}
+@media(orientation:portrait) and (max-width:900px){.landscape-note{display:block}}.landscape-note{display:none}
+</style></head>
+<body><div class="app">
+<header><div class="brand"><h1>Нарды 6:1</h1><small>Зимний игровой сезон · premium backgammon</small></div><div class="snowmark">✦ ❄ ✦</div></header>
+<section class="panel" id="lobby"><h2>Новогодняя игровая комната</h2><p class="muted">Создай комнату и пригласи второго игрока по ссылке или коду.</p>
+<div class="row"><input id="name" placeholder="Ваше имя" value="Игрок"><button class="primary" id="create">Создать комнату</button></div>
+<div class="row" style="margin-top:9px"><input id="code" placeholder="Код комнаты"><button id="join">Войти по коду</button></div><p id="lobbyMsg" class="muted"></p></section>
+<section class="panel" id="game" hidden>
+<div class="gamebar"><div><b id="roomTitle"></b><div id="players" class="muted tiny"></div></div><button id="copy">Копировать приглашение</button></div>
+<h3 id="turn"></h3><div id="status">Ожидаем игроков</div>
+<div class="row"><button class="primary" id="roll">🎲 Бросить кубики</button><button id="end">Завершить ход</button><span id="dice" class="row"></span></div>
+<p class="muted tiny">Выберите кубик, затем свою шашку и пункт назначения. Для снятия шашки нажмите «Снять шашку» после выбора шашки и кубика.</p>
+<div class="board-wrap"><div class="board" id="board"></div></div>
+<div class="info"><div class="offbox">Белые сняли: <b id="offW">0</b> / 15</div><div class="offbox">Чёрные сняли: <b id="offB">0</b> / 15</div><button id="bear">Снять шашку</button></div>
+<p class="muted tiny">6:1 — два перемещения и дополнительный бросок. Куш — четыре перемещения и дополнительный бросок. В первом ходу можно вывести с головы две шашки, далее — одну за ход.</p>
+<div class="landscape-note muted tiny">Для удобства поверните телефон горизонтально.</div>
+</section></div>
+<script src="/socket.io/socket.io.js"></script><script>
 const s=io();let room=null,side=null,chosenDie=-1,selected=-1;
 const $=id=>document.getElementById(id);
 function showErr(t){$('lobbyMsg').textContent=t}
 function joinResult(r){if(!r.ok){showErr(r.error);return}room=r.room;const me=room.players.find(x=>x.name===$('name').value);side=me?.side||null;$('lobby').hidden=true;$('game').hidden=false;render();if(location.hash!=='#'+room.code)history.replaceState(null,'','#'+room.code)}
 $('create').onclick=()=>s.emit('room:create',{name:$('name').value},joinResult);
 $('join').onclick=()=>s.emit('room:join',{code:$('code').value,name:$('name').value},joinResult);
-$('copy').onclick=async()=>{await navigator.clipboard.writeText(location.href);$('status').textContent='Ссылка скопирована. Отправьте её подруге.'};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);$('status').textContent='Ссылка скопирована. Отправьте её второму игроку.'}catch(e){$('status').textContent='Не удалось скопировать ссылку. Передайте код комнаты: '+room.code}};
 $('roll').onclick=()=>s.emit('game:roll',r=>{if(!r.ok)$('status').textContent=r.error});
 $('end').onclick=()=>s.emit('game:endTurn',r=>{if(!r.ok)$('status').textContent=r.error});
+$('bear').onclick=()=>{if(selected<0||chosenDie<0){$('status').textContent='Сначала выберите кубик и свою шашку.';return}s.emit('game:move',{from:selected,to:'off',diceIndex:chosenDie},r=>{if(!r.ok)$('status').textContent=r.error;else{selected=-1;chosenDie=-1;render()}})};
 s.on('room:update',r=>{room=r;if(!side){let p=r.players.find(x=>x.name===$('name').value);if(p)side=p.side}render()});
 function render(){
-if(!room)return;let g=room.game;
-$('roomTitle').textContent='Комната '+room.code;$('players').textContent=room.players.map(p=>`${p.name} — ${p.side==='w'?'белые':'чёрные'} ${p.connected?'●':'○'}`).join(' · ');
-$('turn').textContent='Ход: '+(g.turn==='w'?'белых':'чёрных');$('status').textContent=g.message;
+if(!room)return;const g=room.game;
+$('roomTitle').textContent='Комната '+room.code;
+$('players').textContent=room.players.map(p=>`${p.name} — ${p.side==='w'?'белые':'чёрные'} ${p.connected?'●':'○'}`).join(' · ');
+$('turn').textContent=g.winner?(g.winner==='w'?'Победили белые!':'Победили чёрные!'):'Ход: '+(g.turn==='w'?'белых':'чёрных');
+$('status').textContent=g.message;
+$('offW').textContent=g.off?.w??0;$('offB').textContent=g.off?.b??0;
 $('roll').disabled=room.players.length!==2||side!==g.turn||g.rolled||!!g.winner;
-$('end').disabled=side!==g.turn||!g.rolled;
-$('dice').innerHTML='';g.dice.forEach((v,i)=>{let b=document.createElement('button');b.className='dice '+(chosenDie===i?'chosen':'');b.textContent=v+(g.used[i]?' ✓':'');b.disabled=g.used[i]||!g.rolled;b.onclick=()=>{chosenDie=i;selected=-1;render()};$('dice').append(b)});
+$('end').disabled=side!==g.turn||!g.rolled||!!g.winner;
+$('bear').disabled=side!==g.turn||!g.rolled||selected<0||chosenDie<0||!!g.winner;
+$('dice').innerHTML='';g.dice.forEach((v,i)=>{const b=document.createElement('button');b.className='dice '+(chosenDie===i?'chosen':'');b.textContent=v+(g.used[i]?' ✓':'');b.disabled=g.used[i]||!g.rolled||side!==g.turn;b.onclick=()=>{chosenDie=i;selected=-1;render()};$('dice').append(b)});
 $('board').innerHTML='';
-for(let row=0;row<2;row++){let ids=row===0?Array.from({length:12},(_,i)=>23-i):Array.from({length:12},(_,i)=>i);
-ids.forEach(i=>{let p=g.points[i],el=document.createElement('button');el.className='point '+(row===0?'top ':'')+(selected===i?'selected':'');let st=document.createElement('div');st.className='stack';let n=p.w+p.b,owner=p.w?'w':p.b?'b':null;for(let j=0;j<Math.min(n,5);j++){let c=document.createElement('span');c.className='checker '+(p.w?'w':'b');st.append(c)}if(n>5){let m=document.createElement('small');m.textContent='+'+(n-5);st.append(m)}let num=document.createElement('small');num.className='num';num.textContent=i+1;el.append(st,num);el.onclick=()=>clickPoint(i);$('board').append(el)})}
+for(let row=0;row<2;row++){const ids=row===0?Array.from({length:12},(_,i)=>23-i):Array.from({length:12},(_,i)=>i);
+ids.forEach(i=>{const p=g.points[i],el=document.createElement('button');el.className='point '+(row===0?'top ':'')+(selected===i?'selected':'');const st=document.createElement('div');st.className='stack';const n=p.w+p.b;
+for(let j=0;j<Math.min(n,6);j++){const c=document.createElement('span');c.className='checker '+(p.w?'w':'b');st.append(c)}
+if(n>6){const m=document.createElement('small');m.textContent='+'+(n-6);st.append(m)}
+const num=document.createElement('small');num.className='num';num.textContent=i+1;el.append(st,num);
+el.onclick=()=>clickPoint(i);$('board').append(el)})}
 }
-function clickPoint(i){if(!room||side!==room.game.turn||!room.game.rolled)return;let g=room.game;if(chosenDie<0){$('status').textContent='Сначала выберите кубик.';return}if(selected<0){if(!g.points[i][side]){$('status').textContent='На этом пункте нет вашей шашки.';return}selected=i;render();return}let die=g.dice[chosenDie],to=(selected+(side==='w'?die:-die)+24)%24;if(i!==to){$('status').textContent='Нужно переместиться на '+die+' пунктов.';return}s.emit('game:move',{from:selected,to:i,diceIndex:chosenDie},r=>{if(!r.ok)$('status').textContent=r.error});selected=-1;chosenDie=-1}
+function clickPoint(i){
+if(!room||side!==room.game.turn||!room.game.rolled)return;
+const g=room.game;if(chosenDie<0){$('status').textContent='Сначала выберите кубик.';return}
+if(selected<0){if(!g.points[i][side]){$('status').textContent='На пункте нет вашей шашки.';return}selected=i;render();return}
+const die=g.dice[chosenDie],to=(selected+(side==='w'?die:-die)+24)%24;
+if(i!==to){$('status').textContent='Нужно переместиться на '+die+' пунктов.';return}
+s.emit('game:move',{from:selected,to:i,diceIndex:chosenDie},r=>{if(!r.ok)$('status').textContent=r.error;else{selected=-1;chosenDie=-1;render()}});
+}
 if(location.hash.length>1)$('code').value=location.hash.slice(1);
 </script></body></html>
