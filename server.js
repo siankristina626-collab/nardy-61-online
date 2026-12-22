@@ -87,14 +87,65 @@ function settle(r) {
   if(g.bonusRoll){g.rolled=false;g.dice=[];g.used=[];g.message+=' Все доступные ходы сделаны — дополнительный бросок!';}
   else finishTurn(r);
 }
+
+function botRoom(r) { return r.players.some(p=>p.id==='BOT' && p.side==='b'); }
+function scheduleBot(r) {
+  if (!botRoom(r) || r.game.turn!=='b' || r.game.winner) return;
+  if (r.botTimer) clearTimeout(r.botTimer);
+  r.botTimer=setTimeout(()=>runBotTurn(r),700);
+}
+function botChooseMove(g) {
+  const ms=availableMoves(g,'b');
+  if(!ms.length) return null;
+  // Favor bearing off, the special home jump, and advancing checkers.
+  ms.sort((a,b)=>{
+    const score=m=>m.to==='off'?1000:m.kind==='home'?120:(m.from-m.to)*2 + (g.points[m.to].b>0?4:0);
+    return score(b)-score(a);
+  });
+  const top=ms.filter(m=>{
+    const score=x=>x.to==='off'?1000:x.kind==='home'?120:(x.from-x.to)*2+(g.points[x.to].b>0?4:0);
+    return score(m)===score(ms[0]);
+  });
+  return top[Math.floor(Math.random()*top.length)];
+}
+async function runBotTurn(r) {
+  const g=r.game;
+  if(!botRoom(r)||g.turn!=='b'||g.winner)return;
+  // bot may receive repeated throws under the user's custom doubles / 6-1 rule
+  for(let rollCycle=0;rollCycle<12 && g.turn==='b' && !g.winner;rollCycle++){
+    if(!g.rolled){
+      const a=1+Math.floor(Math.random()*6),b=1+Math.floor(Math.random()*6);
+      g.dice=a===b?[a,a,a,a]:[a,b];
+      g.used=g.dice.map(()=>false);g.rolled=true;
+      g.bonusRoll=a===b||((a===6&&b===1)||(a===1&&b===6));
+      g.message=a===b?'Бот выбросил куш.':g.bonusRoll?'Бот выбросил 6–1.':'Ход бота.';
+      emitRoom(r); await new Promise(resolve=>setTimeout(resolve,650));
+    }
+    let guard=0;
+    while(g.rolled && g.turn==='b' && !g.winner && guard++<8){
+      const m=botChooseMove(g);
+      if(!m) break;
+      g.points[m.from].b--;
+      if(m.to==='off')g.off.b++;else g.points[m.to].b++;
+      if(m.from===HEAD.b)g.headMovesThisTurn++;
+      g.used[m.diceIndex]=true;
+      g.message=m.to==='off'?'Бот снял шашку.':'Бот сделал ход.';
+      emitRoom(r); await new Promise(resolve=>setTimeout(resolve,450));
+    }
+    settle(r); emitRoom(r);
+    if(g.turn!=='b' || g.rolled || g.winner) break;
+    await new Promise(resolve=>setTimeout(resolve,700));
+  }
+  if(g.turn==='b' && !g.winner && !g.rolled) scheduleBot(r);
+}
 function requireRoom(s,cb){const x=playerFor(s);if(!x){cb?.({ok:false,error:'Сначала войдите в комнату.'});return null;}return x;}
 io.on('connection', socket=>{
-  socket.on('room:create',(data={},cb)=>{let code;do{code=crypto.randomBytes(3).toString('hex').toUpperCase();}while(rooms.has(code));const r={code,players:[{id:socket.id,name:String(data.name||'Игрок').slice(0,24),side:'w',connected:true}],game:freshGame()};rooms.set(code,r);socket.join(code);cb?.({ok:true,side:'w',room:publicRoom(r)});});
+  socket.on('room:create',(data={},cb)=>{let code;do{code=crypto.randomBytes(3).toString('hex').toUpperCase();}while(rooms.has(code));const r={code,players:[{id:socket.id,name:String(data.name||'Игрок').slice(0,24),side:'w',connected:true}],game:freshGame()};if(data.bot){r.players.push({id:'BOT',name:'Бот',side:'b',connected:true});r.game.message='Вы играете с ботом. Ход светлых.';}rooms.set(code,r);socket.join(code);cb?.({ok:true,side:'w',room:publicRoom(r)});});
   socket.on('room:join',(data={},cb)=>{const code=String(data.code||'').trim().toUpperCase(),r=rooms.get(code);if(!r)return cb?.({ok:false,error:'Комната не найдена.'});if(r.players.length>=2)return cb?.({ok:false,error:'В комнате уже два игрока.'});r.players.push({id:socket.id,name:String(data.name||'Игрок').slice(0,24),side:'b',connected:true});socket.join(code);r.game.message='Оба игрока подключены. Ход светлых.';emitRoom(r);cb?.({ok:true,side:'b',room:publicRoom(r)});});
   socket.on('game:roll',cb=>{const x=requireRoom(socket,cb);if(!x)return;const {r,p}=x,g=r.game;if(r.players.length!==2)return cb?.({ok:false,error:'Ожидаем второго игрока.'});if(p.side!==g.turn||g.rolled||g.winner)return cb?.({ok:false,error:'Сейчас нельзя бросать кубики.'});const a=1+Math.floor(Math.random()*6),b=1+Math.floor(Math.random()*6);g.dice=a===b?[a,a,a,a]:[a,b];g.used=g.dice.map(()=>false);g.rolled=true;g.bonusRoll=a===b||((a===6&&b===1)||(a===1&&b===6));g.message=a===b?'Куш! Четыре перемещения и дополнительный бросок.':g.bonusRoll?'6–1! Два отдельных перемещения и дополнительный бросок.':'Выберите свою шашку — доступные пункты подсвечены.';settle(r);emitRoom(r);cb?.({ok:true});});
   socket.on('game:moves',cb=>{const x=requireRoom(socket,cb);if(!x)return;cb?.({ok:true,moves:availableMoves(x.r.game,x.p.side)});});
-  socket.on('game:move',(data={},cb)=>{const x=requireRoom(socket,cb);if(!x)return;const {r,p}=x,g=r.game,side=p.side; if(side!==g.turn||!g.rolled||g.winner)return cb?.({ok:false,error:'Сейчас не ваш ход.'});const from=Number(data.from),to=data.to;const moves=availableMoves(g,side).filter(m=>m.from===from&&(String(m.to)===String(to))&&(data.diceIndex==null||m.diceIndex===Number(data.diceIndex)));if(!moves.length)return cb?.({ok:false,error:'Такой ход запрещён правилами.'});const m=moves[0];g.points[from][side]--;if(m.to==='off')g.off[side]++;else g.points[m.to][side]++;if(from===HEAD[side])g.headMovesThisTurn++;g.used[m.diceIndex]=true;g.message=m.to==='off'?'Шашка снята с доски.':m.kind==='home'?'Шашка сразу заведена в последний сектор.':'Ход выполнен.';settle(r);emitRoom(r);cb?.({ok:true});});
-  socket.on('game:endTurn',cb=>{const x=requireRoom(socket,cb);if(!x)return;const {r,p}=x,g=r.game;if(p.side!==g.turn||!g.rolled||g.winner)return cb?.({ok:false,error:'Сейчас нельзя завершить ход.'});if(availableMoves(g,g.turn).length)return cb?.({ok:false,error:'Сначала используйте все доступные перемещения.'});settle(r);emitRoom(r);cb?.({ok:true});});
+  socket.on('game:move',(data={},cb)=>{const x=requireRoom(socket,cb);if(!x)return;const {r,p}=x,g=r.game,side=p.side; if(side!==g.turn||!g.rolled||g.winner)return cb?.({ok:false,error:'Сейчас не ваш ход.'});const from=Number(data.from),to=data.to;const moves=availableMoves(g,side).filter(m=>m.from===from&&(String(m.to)===String(to))&&(data.diceIndex==null||m.diceIndex===Number(data.diceIndex)));if(!moves.length)return cb?.({ok:false,error:'Такой ход запрещён правилами.'});const m=moves[0];g.points[from][side]--;if(m.to==='off')g.off[side]++;else g.points[m.to][side]++;if(from===HEAD[side])g.headMovesThisTurn++;g.used[m.diceIndex]=true;g.message=m.to==='off'?'Шашка снята с доски.':m.kind==='home'?'Шашка сразу заведена в последний сектор.':'Ход выполнен.';settle(r);emitRoom(r);scheduleBot(r);cb?.({ok:true});});
+  socket.on('game:endTurn',cb=>{const x=requireRoom(socket,cb);if(!x)return;const {r,p}=x,g=r.game;if(p.side!==g.turn||!g.rolled||g.winner)return cb?.({ok:false,error:'Сейчас нельзя завершить ход.'});if(availableMoves(g,g.turn).length)return cb?.({ok:false,error:'Сначала используйте все доступные перемещения.'});settle(r);emitRoom(r);scheduleBot(r);cb?.({ok:true});});
   socket.on('chat:send',(data={},cb)=>{const x=requireRoom(socket,cb);if(!x)return;const t=String(data.text||'').trim().slice(0,300);if(!t)return cb?.({ok:false,error:'Введите сообщение.'});io.to(x.r.code).emit('chat:message',{name:x.p.name,side:x.p.side,text:t,at:Date.now()});cb?.({ok:true});});
   socket.on('disconnect',()=>{for(const r of rooms.values()){const p=r.players.find(z=>z.id===socket.id);if(p){p.connected=false;r.game.message=p.name+' отключился. Можно вернуться по коду '+r.code+'.';emitRoom(r);}}});
 });
