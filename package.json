@@ -1,77 +1,14 @@
-import './style.css';
-
-const translations = {
-  ru: {home:'Обзор', plants:'Мои растения', diagnose:'Диагностика', care:'Уход', settings:'Настройки', greeting:'Ваша оранжерея', subtitle:'Здоровье растений — под контролем', add:'Добавить растение', scan:'Начать диагностику', total:'Растений', healthy:'В порядке', attention:'Требуют внимания', tasks:'Задачи сегодня', collection:'Коллекция растений', empty:'Пока нет растений', emptyHint:'Добавьте первое растение — создадим его паспорт.', name:'Название', species:'Вид / сорт', location:'Где растёт?', notes:'Заметки', save:'Сохранить растение', cancel:'Отмена', photo:'Фотография', diagnosis:'Проверка состояния', diagnosisHint:'Загрузите чёткое фото всего растения и, если есть проблема, крупный план повреждения.', analyze:'Подготовить анализ', report:'Предварительный разбор', demo:'Демонстрационный режим: AI API ещё не подключён. Это не диагноз.', question:'Что вас беспокоит?', symptoms:'Опишите симптомы и условия ухода', send:'Сформировать план проверки', language:'Язык интерфейса', delete:'Удалить', confirmDelete:'Удалить карточку растения?', noTasks:'Задачи появятся после добавления растений.', journal:'Журнал наблюдений', date:'Дата', status:'Состояние', healthyStatus:'Хорошее', watch:'Наблюдать', sick:'Есть проблема', back:'Назад', about:'О проекте', aboutText:'Phyto AI 1.0 — локальный прототип. Данные хранятся в этом браузере. Для реальной диагностики, синхронизации и аккаунтов потребуется подключить сервер и AI API.'},
-  en: {home:'Overview', plants:'My plants', diagnose:'Diagnosis', care:'Care', settings:'Settings', greeting:'Your greenhouse', subtitle:'Plant health, in focus', add:'Add a plant', scan:'Start diagnosis', total:'Plants', healthy:'Healthy', attention:'Need attention', tasks:'Tasks today', collection:'Plant collection', empty:'No plants yet', emptyHint:'Add your first plant to create its profile.', name:'Name', species:'Species / cultivar', location:'Where does it grow?', notes:'Notes', save:'Save plant', cancel:'Cancel', photo:'Photo', diagnosis:'Plant health check', diagnosisHint:'Upload a clear photo of the whole plant and a close-up of any damage.', analyze:'Prepare analysis', report:'Preliminary review', demo:'Demo mode: AI API is not connected yet. This is not a diagnosis.', question:'What concerns you?', symptoms:'Describe symptoms and care conditions', send:'Create inspection plan', language:'Interface language', delete:'Delete', confirmDelete:'Delete this plant profile?', noTasks:'Tasks will appear after you add plants.', journal:'Observation journal', date:'Date', status:'Status', healthyStatus:'Healthy', watch:'Monitor', sick:'Problem', back:'Back', about:'About', aboutText:'Phyto AI 1.0 is a local prototype. Data is stored in this browser. Real diagnosis, sync and accounts require a backend and AI API.'}
-};
-let lang = localStorage.getItem('phyto-lang') || 'ru';
-let plants = JSON.parse(localStorage.getItem('phyto-plants') || '[]');
-let page = 'home';
-let pendingPhoto = '';
-let currentDiagnosisPhoto = '';
-const t = k => translations[lang][k] || k;
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const save = () => localStorage.setItem('phyto-plants', JSON.stringify(plants));
-const icons = {home:'⌂',plants:'♧',diagnose:'⌕',care:'◷',settings:'⚙'};
-function shell(content) {
-  document.querySelector('#app').innerHTML = `
-    <div class="app-shell">
-      <header class="topbar"><div class="brand"><div class="brand-mark">✳</div><div><b>Фитоспециалист <span>AI</span></b><small>BOTANICAL INTELLIGENCE</small></div></div><button class="avatar" data-page="settings">✿</button></header>
-      <main>${content}</main>
-      <nav class="bottom-nav">${['home','plants','diagnose','care','settings'].map(p=>`<button class="${page===p?'active':''}" data-page="${p}"><i>${icons[p]}</i><span>${t(p)}</span></button>`).join('')}</nav>
-    </div>`;
-  document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>{page=b.dataset.page;render()}));
+{
+  "name": "nardy-61-online",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Online backgammon 6:1 game",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1"
+  }
 }
-function plantCard(p) {
- return `<article class="plant-card"><div class="plant-image">${p.photo?`<img src="${p.photo}" alt="">`:'<div class="leaf-placeholder">❧</div>'}<span class="status ${p.status==='sick'?'red':p.status==='watch'?'amber':''}">${p.status==='sick'?t('sick'):p.status==='watch'?t('watch'):t('healthyStatus')}</span></div><div class="plant-info"><b>${esc(p.name)}</b><small>${esc(p.species||'Вид не указан')}</small><div class="plant-meta">${esc(p.location||'')}</div><button class="text-btn" data-open="${p.id}">Открыть паспорт →</button></div></article>`;
-}
-function home() {
- const healthy=plants.filter(p=>p.status==='healthy').length, attention=plants.filter(p=>p.status!=='healthy').length;
- return `<section class="hero"><div class="hero-copy"><span class="eyebrow">ВАША ПЕРСОНАЛЬНАЯ ОРАНЖЕРЕЯ</span><h1>${t('greeting')}<br><em>растёт вместе с вами.</em></h1><p>${t('subtitle')}</p><button class="primary" data-action="add">＋ ${t('add')}</button></div><div class="hero-art"><div class="sun"></div><div class="plant-illustration">🌿</div></div></section>
- <section class="stats"><div><strong>${plants.length}</strong><small>${t('total')}</small></div><div><strong>${healthy}</strong><small>${t('healthy')}</small></div><div><strong>${attention}</strong><small>${t('attention')}</small></div></section>
- <section class="section-head"><div><span class="eyebrow">COLLECTION</span><h2>${t('collection')}</h2></div><button class="text-btn" data-page="plants">Все →</button></section>
- ${plants.length?`<div class="plant-grid">${plants.slice(0,4).map(plantCard).join('')}</div>`:`<div class="empty-state"><div>🌱</div><b>${t('empty')}</b><p>${t('emptyHint')}</p><button class="secondary" data-action="add">${t('add')}</button></div>`}
- <section class="quick-actions"><button data-page="diagnose"><span>⌕</span><b>${t('scan')}</b><small>Фото и симптомы</small></button><button data-page="care"><span>◷</span><b>${t('care')}</b><small>План и журнал</small></button></section>`;
-}
-function plantsPage() {
- return `<div class="page-heading"><span class="eyebrow">YOUR GREEN SPACE</span><h1>${t('plants')}</h1><p>Все ваши растения в одном месте.</p><button class="primary" data-action="add">＋ ${t('add')}</button></div>${plants.length?`<div class="plant-grid">${plants.map(plantCard).join('')}</div>`:`<div class="empty-state"><div>🪴</div><b>${t('empty')}</b><p>${t('emptyHint')}</p></div>`}`;
-}
-function diagnosisPage() {
- return `<div class="page-heading"><span class="eyebrow">AI PLANT CLINIC</span><h1>${t('diagnosis')}</h1><p>${t('diagnosisHint')}</p></div><form id="diagnosis-form" class="panel"><label class="upload-zone" for="diag-photo"><span class="upload-icon">＋</span><b>${t('photo')}</b><small>JPG, PNG, WEBP</small><img id="diag-preview" class="${currentDiagnosisPhoto?'shown':''}" src="${currentDiagnosisPhoto}" alt=""></label><input id="diag-photo" type="file" accept="image/*" capture="environment" hidden><label>${t('question')}<textarea id="symptoms" rows="4" placeholder="${t('symptoms')}"></textarea></label><button class="primary full">${t('analyze')}</button></form><div id="diagnosis-result"></div><p class="disclaimer">${t('demo')}</p>`;
-}
-function carePage() {
- return `<div class="page-heading"><span class="eyebrow">GROW WITH CONFIDENCE</span><h1>${t('care')}</h1><p>${t('journal')} и ближайшие действия.</p></div><div class="panel"><div class="panel-title"><span>◷</span><b>${t('tasks')}</b></div><p class="muted">${t('noTasks')}</p></div><div class="panel"><div class="panel-title"><span>✎</span><b>${t('journal')}</b></div>${plants.length?plants.map(p=>`<div class="journal-row"><span class="dot"></span><div><b>${esc(p.name)}</b><small>${new Date(p.created).toLocaleDateString()}</small></div><span class="muted">${p.status==='healthy'?t('healthyStatus'):t('watch')}</span></div>`).join(''):`<p class="muted">${t('noTasks')}</p>`}</div><div class="note-box">Совет: календарь полива должен учитывать вид растения, сезон, освещение, субстрат и фактическую влажность. Универсальный график часто приводит к ошибкам.</div>`;
-}
-function settingsPage() {
- return `<div class="page-heading"><span class="eyebrow">PREFERENCES</span><h1>${t('settings')}</h1></div><div class="panel"><label>${t('language')}<select id="lang"><option value="ru" ${lang==='ru'?'selected':''}>Русский</option><option value="en" ${lang==='en'?'selected':''}>English</option></select></label><hr><h3>${t('about')}</h3><p class="muted">${t('aboutText')}</p><div class="version">PHYTO AI · PROTOTYPE 1.0.0</div></div>`;
-}
-function render() {
- let content = page==='home'?home():page==='plants'?plantsPage():page==='diagnose'?diagnosisPage():page==='care'?carePage():settingsPage();
- shell(content); bind();
-}
-function bind() {
- document.querySelectorAll('[data-action="add"]').forEach(b=>b.onclick=showAdd);
- document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>showPlant(b.dataset.open));
- const langSelect=document.querySelector('#lang'); if(langSelect) langSelect.onchange=e=>{lang=e.target.value;localStorage.setItem('phyto-lang',lang);render()};
- const diag=document.querySelector('#diag-photo'); if(diag) diag.onchange=e=>readImage(e.target.files[0],src=>{currentDiagnosisPhoto=src;const img=document.querySelector('#diag-preview');img.src=src;img.classList.add('shown')});
- const form=document.querySelector('#diagnosis-form'); if(form) form.onsubmit=e=>{e.preventDefault();const symptoms=document.querySelector('#symptoms').value.trim();const result=document.querySelector('#diagnosis-result');result.innerHTML=`<div class="report"><span class="eyebrow">PRELIMINARY REVIEW</span><h2>${t('report')}</h2><p>${esc(symptoms||'Описание симптомов не добавлено.')}</p><ol><li>Сделайте общий снимок растения при рассеянном дневном свете.</li><li>Снимите крупным планом повреждённые участки с обеих сторон листа.</li><li>Проверьте влажность субстрата на глубине и наличие дренажных отверстий.</li><li>Осмотрите нижнюю сторону листьев и точки роста на вредителей.</li><li>До уточнения причины не применяйте смесь препаратов и не увеличивайте подкормку.</li></ol><p class="disclaimer">${t('demo')}</p></div>`};
-}
-function readImage(file, cb) {
- if(!file) return;
- if(file.size>8*1024*1024){alert('Файл больше 8 МБ. Выберите фотографию меньшего размера.');return}
- const reader=new FileReader();reader.onload=()=>cb(reader.result);reader.readAsDataURL(file);
-}
-function showAdd() {
- const modal=document.createElement('div');modal.className='modal-backdrop';modal.innerHTML=`<form class="modal" id="add-form"><button type="button" class="close" id="close">×</button><span class="eyebrow">NEW PLANT PROFILE</span><h2>${t('add')}</h2><label>${t('photo')}<input id="plant-photo" type="file" accept="image/*" capture="environment"><img id="plant-preview" class="form-preview" alt=""></label><label>${t('name')} *<input name="name" required placeholder="Например, Монстера"></label><label>${t('species')}<input name="species" placeholder="Monstera deliciosa"></label><label>${t('location')}<input name="location" placeholder="Гостиная, подоконник"></label><label>${t('notes')}<textarea name="notes" rows="3"></textarea></label><div class="modal-actions"><button type="button" class="secondary" id="cancel">${t('cancel')}</button><button class="primary">${t('save')}</button></div></form>`;
- document.body.append(modal);let photo='';
- modal.querySelector('#close').onclick=modal.querySelector('#cancel').onclick=()=>modal.remove();
- modal.querySelector('#plant-photo').onchange=e=>readImage(e.target.files[0],src=>{photo=src;const im=modal.querySelector('#plant-preview');im.src=src;im.classList.add('shown')});
- modal.querySelector('#add-form').onsubmit=e=>{e.preventDefault();const d=new FormData(e.target);plants.unshift({id:crypto.randomUUID(),name:d.get('name'),species:d.get('species'),location:d.get('location'),notes:d.get('notes'),photo,status:'healthy',created:new Date().toISOString(),observations:[]});save();modal.remove();page='plants';render()};
-}
-function showPlant(id) {
- const p=plants.find(x=>x.id===id);if(!p)return;
- const modal=document.createElement('div');modal.className='modal-backdrop';modal.innerHTML=`<div class="modal detail-modal"><button class="close" id="close">×</button>${p.photo?`<img class="detail-photo" src="${p.photo}">`:'<div class="detail-photo placeholder">🌿</div>'}<span class="eyebrow">PLANT PASSPORT</span><h2>${esc(p.name)}</h2><p class="muted">${esc(p.species||'Вид не указан')}</p><div class="detail-grid"><div><small>МЕСТО</small><b>${esc(p.location||'Не указано')}</b></div><div><small>ДОБАВЛЕНО</small><b>${new Date(p.created).toLocaleDateString()}</b></div></div><h3>${t('notes')}</h3><p>${esc(p.notes||'Нет заметок')}</p><label>${t('status')}<select id="plant-status"><option value="healthy" ${p.status==='healthy'?'selected':''}>${t('healthyStatus')}</option><option value="watch" ${p.status==='watch'?'selected':''}>${t('watch')}</option><option value="sick" ${p.status==='sick'?'selected':''}>${t('sick')}</option></select></label><button class="secondary full" id="save-status">Сохранить состояние</button><button class="danger full" id="delete-plant">${t('delete')}</button></div>`;
- document.body.append(modal);modal.querySelector('#close').onclick=()=>modal.remove();modal.querySelector('#save-status').onclick=()=>{p.status=modal.querySelector('#plant-status').value;p.observations.push({date:new Date().toISOString(),status:p.status});save();modal.remove();render()};modal.querySelector('#delete-plant').onclick=()=>{if(confirm(t('confirmDelete'))){plants=plants.filter(x=>x.id!==id);save();modal.remove();render()}};
-}
-render();
-if('serviceWorker' in navigator) window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
